@@ -1,6 +1,5 @@
-import googleTTS from 'googletts-api';
+import googleTTS from 'google-tts-api';
 import { createWriteStream, unlinkSync, existsSync } from 'fs';
-import { pipeline } from 'stream/promises';
 import path from 'path';
 
 /**
@@ -47,16 +46,33 @@ export async function generateTTS(text, language = 'en') {
     }
 
     try {
-        // Get audio stream from Google TTS
-        const audioStream = googleTTS.getAudioStream(sanitized, {
+        // Get audio URL from Google TTS
+        const audioUrl = googleTTS.getAudioUrl(sanitized, {
             lang: language,
             slow: false,
             host: 'https://translate.google.com'
         });
 
+        // Fetch audio data
+        const response = await fetch(audioUrl);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        // Get audio buffer
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+
         // Save to file
         const writeStream = createWriteStream(filepath);
-        await pipeline(audioStream, writeStream);
+        writeStream.write(buffer);
+        writeStream.end();
+
+        // Wait for write to complete
+        await new Promise((resolve, reject) => {
+            writeStream.on('finish', resolve);
+            writeStream.on('error', reject);
+        });
 
         return filepath;
     } catch (error) {
