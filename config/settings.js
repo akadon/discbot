@@ -20,6 +20,11 @@ export const BOT_CONFIG = {
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         name: process.env.DB_NAME
+    },
+
+    uptime: {
+        pingUrl: process.env.UPTIME_PING_URL || null,
+        pingInterval: parseInt(process.env.UPTIME_PING_INTERVAL) || 600000 // 10 minutes
     }
 };
 

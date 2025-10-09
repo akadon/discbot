@@ -100,10 +100,40 @@ async function createTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `;
 
+    const createHealthChecksTable = `
+        CREATE TABLE IF NOT EXISTS health_checks (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            ip_address VARCHAR(45),
+            endpoint VARCHAR(100),
+            user_agent TEXT,
+            INDEX idx_timestamp (timestamp),
+            INDEX idx_ip (ip_address)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `;
+
+    const createUptimeChecksTable = `
+        CREATE TABLE IF NOT EXISTS uptime_checks (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            timestamp DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+            response_time_ms DECIMAL(10,3),
+            target_url VARCHAR(255),
+            success BOOLEAN,
+            error_message TEXT,
+            bot_guilds INT,
+            bot_users INT,
+            memory_mb INT,
+            INDEX idx_timestamp (timestamp),
+            INDEX idx_success (success)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `;
+
     try {
         await pool.query(createLogsTable);
         await pool.query(createUsageTable);
         await pool.query(createMessagesTable);
+        await pool.query(createHealthChecksTable);
+        await pool.query(createUptimeChecksTable);
         console.log('Database tables initialized');
     } catch (error) {
         console.error('Error creating tables:', error.message);
@@ -259,6 +289,100 @@ export async function markMessageDeleted(messageId) {
 }
 
 /**
+ * Log health check ping to database
+ */
+export async function logHealthCheck(ip, endpoint, userAgent = null) {
+    if (!pool) return;
+
+    try {
+        await pool.query(
+            'INSERT INTO health_checks (ip_address, endpoint, user_agent) VALUES (?, ?, ?)',
+            [ip, endpoint, userAgent]
+        );
+    } catch (error) {
+        console.error('Error logging health check:', error.message);
+    }
+}
+
+/**
+ * Get health check statistics
+ */
+export async function getHealthCheckStats(hours = 24) {
+    if (!pool) return null;
+
+    try {
+        const [rows] = await pool.query(
+            `SELECT
+                COUNT(*) as total_checks,
+                COUNT(DISTINCT ip_address) as unique_ips,
+                MIN(timestamp) as first_check,
+                MAX(timestamp) as last_check
+             FROM health_checks
+             WHERE timestamp >= DATE_SUB(NOW(), INTERVAL ? HOUR)`,
+            [hours]
+        );
+        return rows[0];
+    } catch (error) {
+        console.error('Error getting health check stats:', error.message);
+        return null;
+    }
+}
+
+/**
+ * Log uptime check result to database
+ */
+export async function logUptimeCheck(responseTimeMs, targetUrl, success, errorMessage, botStats) {
+    if (!pool) return;
+
+    try {
+        await pool.query(
+            `INSERT INTO uptime_checks
+            (response_time_ms, target_url, success, error_message, bot_guilds, bot_users, memory_mb)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+                responseTimeMs,
+                targetUrl,
+                success,
+                errorMessage,
+                botStats.guilds || 0,
+                botStats.users || 0,
+                botStats.memoryMB || 0
+            ]
+        );
+    } catch (error) {
+        console.error('Error logging uptime check:', error.message);
+    }
+}
+
+/**
+ * Get uptime statistics
+ */
+export async function getUptimeStats(hours = 24) {
+    if (!pool) return null;
+
+    try {
+        const [rows] = await pool.query(
+            `SELECT
+                COUNT(*) as total_checks,
+                SUM(success) as successful_checks,
+                AVG(response_time_ms) as avg_response_ms,
+                MIN(response_time_ms) as min_response_ms,
+                MAX(response_time_ms) as max_response_ms,
+                MIN(timestamp) as first_check,
+                MAX(timestamp) as last_check,
+                ROUND((SUM(success) / COUNT(*)) * 100, 2) as uptime_percentage
+             FROM uptime_checks
+             WHERE timestamp >= DATE_SUB(NOW(), INTERVAL ? HOUR)`,
+            [hours]
+        );
+        return rows[0];
+    } catch (error) {
+        console.error('Error getting uptime stats:', error.message);
+        return null;
+    }
+}
+
+/**
  * Close database connection
  */
 export async function closeDatabase() {
@@ -268,4 +392,4 @@ export async function closeDatabase() {
     }
 }
 
-export default { initDatabase, logEvent, logTTSUsage, getUsageStats, logMessage, markMessageDeleted, closeDatabase };
+export default { initDatabase, logEvent, logTTSUsage, getUsageStats, logMessage, markMessageDeleted, logHealthCheck, getHealthCheckStats, logUptimeCheck, getUptimeStats, closeDatabase };

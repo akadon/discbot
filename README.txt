@@ -5,6 +5,7 @@
 A safer, easier, and better Discord Text-to-Speech bot built with Node.js
 
 Optimized for low-resource hosting environments.
+also dont make a .env.example
 
 ===============================================================================
 SERVER SPECIFICATIONS

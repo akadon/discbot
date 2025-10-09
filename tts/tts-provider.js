@@ -46,12 +46,8 @@ export async function generateTTS(text, language = 'en') {
     }
 
     try {
-        // Get audio URL from Google TTS
-        const audioUrl = googleTTS.getAudioUrl(sanitized, {
-            lang: language,
-            slow: false,
-            host: 'https://translate.google.com'
-        });
+        // Get audio URL from Google TTS (v0.0.6 API - promise-based)
+        const audioUrl = await googleTTS(sanitized, language, 1); // 1 = normal speed, 0 = slow
 
         // Fetch audio data
         const response = await fetch(audioUrl);

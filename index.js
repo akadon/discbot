@@ -1,7 +1,8 @@
 import { Client, GatewayIntentBits, REST, Routes, ActivityType } from 'discord.js';
 import { BOT_CONFIG, validateConfig } from './config/settings.js';
 import { TTSQueueManager, commands, handleCommand, sanitizeText } from './tts/index.js';
-import { initDatabase, logEvent, logTTSUsage, logMessage, markMessageDeleted, closeDatabase } from './utils/database.js';
+import { initDatabase, logEvent, logTTSUsage, logMessage, markMessageDeleted, logHealthCheck, logUptimeCheck, closeDatabase } from './utils/database.js';
+import { initHealthServer, closeHealthServer } from './health/index.js';
 
 // Validate configuration
 try {
@@ -72,6 +73,9 @@ client.once('clientReady', async () => {
 
     // Initialize database
     await initDatabase();
+
+    // Initialize health check server (cron job will hit /ping endpoint)
+    initHealthServer(client);
 
     // Register slash commands
     await registerCommands();
@@ -223,6 +227,9 @@ process.on('SIGINT', async () => {
 
     // Log shutdown
     await logEvent('INFO', 'BOT_SHUTDOWN', { message: 'Bot shutting down' });
+
+    // Close health check server
+    closeHealthServer();
 
     // Disconnect all voice connections
     for (const guildId of queueManager.connections.keys()) {
