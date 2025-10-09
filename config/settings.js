@@ -22,9 +22,13 @@ export const BOT_CONFIG = {
         name: process.env.DB_NAME
     },
 
+    healthCheck: {
+        port: parseInt(process.env.HEALTH_PORT) || 3000
+    },
+
     uptime: {
-        pingUrl: process.env.UPTIME_PING_URL || null,
-        pingInterval: parseInt(process.env.UPTIME_PING_INTERVAL) || 600000 // 10 minutes
+        testUrl: process.env.UPTIME_TEST_URL || 'https://1.1.1.1',
+        timeout: parseInt(process.env.UPTIME_TIMEOUT) || 5000
     }
 };
 
