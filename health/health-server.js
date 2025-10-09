@@ -73,4 +73,8 @@ export function closeHealthServer() {
     }
 }
 
-export default { initHealthServer, closeHealthServer };
+export function triggerUptimeCheck() {
+    return performUptimeCheck();
+}
+
+export default { initHealthServer, closeHealthServer, triggerUptimeCheck };

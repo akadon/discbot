@@ -2,7 +2,7 @@ import { Client, GatewayIntentBits, REST, Routes, ActivityType } from 'discord.j
 import { BOT_CONFIG, validateConfig } from './config/settings.js';
 import { TTSQueueManager, commands, handleCommand, sanitizeText } from './tts/index.js';
 import { initDatabase, logEvent, logTTSUsage, logMessage, markMessageDeleted, logHealthCheck, logUptimeCheck, closeDatabase } from './utils/database.js';
-import { initHealthServer, closeHealthServer } from './health/index.js';
+import { initHealthServer, closeHealthServer, triggerUptimeCheck } from './health/index.js';
 
 // Validate configuration
 try {
@@ -218,6 +218,21 @@ process.on('unhandledRejection', error => {
     console.error('Unhandled promise rejection:', error);
     logEvent('ERROR', 'UNHANDLED_REJECTION', { message: error.message }).catch(() => {});
 });
+
+/**
+ * Handle stdin commands from Pterodactyl panel
+ */
+if (process.stdin.isTTY === false) {
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', async (data) => {
+        const command = data.toString().trim().toLowerCase();
+
+        if (command === 'ping' || command === 'uptime-check') {
+            console.log('Triggering uptime check from stdin command...');
+            await triggerUptimeCheck();
+        }
+    });
+}
 
 /**
  * Graceful shutdown
