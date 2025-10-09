@@ -1,0 +1,23 @@
+{
+  "name": "discord-tts-bot",
+  "version": "1.0.0",
+  "description": "A safer, easier, and better Discord TTS bot",
+  "main": "bot.js",
+  "type": "module",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "keywords": ["discord", "tts", "bot"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "@discordjs/voice": "^0.17.0",
+    "googletts-api": "^1.0.4",
+    "prism-media": "^1.3.5",
+    "sodium-native": "^4.2.0",
+    "dotenv": "^16.4.5",
+    "ffmpeg-static": "^5.2.0",
+    "opus": "^0.0.0"
+  }
+}
