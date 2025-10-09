@@ -1,0 +1,65 @@
+Discord TTS Bot - Project Structure
+=====================================
+
+discord-tts-bot/
+│
+├── index.js                    # Main bot manager (entry point)
+├── package.json                # Dependencies and scripts
+├── .env                        # Configuration (not in git)
+├── .env.example                # Configuration template
+├── .gitignore                  # Git ignore rules
+├── LICENSE                     # MIT License
+├── README.txt                  # Documentation
+│
+├── config/                     # Configuration Module
+│   └── settings.js             # Centralized bot configuration
+│
+├── tts/                        # TTS Feature Module
+│   ├── index.js                # Module exports
+│   ├── commands.js             # Slash commands for TTS
+│   ├── tts-provider.js         # Google TTS integration & sanitization
+│   └── tts-queue.js            # Queue management & voice connections
+│
+├── utils/                      # Utility Functions
+│   ├── database.js             # MySQL database connection & logging
+│   └── logger.js               # Console logging utility
+│
+└── temp/                       # Temporary Files
+    └── .gitkeep                # Keep folder in git (files auto-cleaned)
+
+
+HOW TO ADD NEW FEATURES:
+=========================
+
+1. Create a new feature folder (e.g., music/, moderation/, games/)
+
+2. Structure for each feature:
+   feature/
+   ├── index.js           # Export all feature functions
+   ├── commands.js        # Slash commands for this feature
+   └── feature-logic.js   # Feature-specific implementation
+
+3. In main index.js:
+   - Import: import { commands as featureCommands } from './feature/index.js';
+   - Combine commands: const allCommands = [...ttsCommands, ...featureCommands];
+   - Register all commands in registerCommands()
+
+4. Keep it modular - each feature is independent and can be disabled
+
+
+DATABASE TABLES:
+================
+
+bot_logs          - General bot event logging
+tts_usage         - TTS usage statistics and analytics
+
+
+BENEFITS OF THIS STRUCTURE:
+============================
+
+✓ Modular - Easy to add/remove features
+✓ Scalable - Each feature is independent
+✓ Maintainable - Clear separation of concerns
+✓ Testable - Features can be tested independently
+✓ Clean - No monolithic files
+✓ Organized - Everything has its place

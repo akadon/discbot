@@ -275,12 +275,35 @@ NOT recommended for:
 PROJECT STRUCTURE
 ===============================================================================
 
-index.js         - Main bot file
-tts-provider.js  - TTS generation and sanitization
-tts-queue.js     - Queue management for TTS messages
-commands.js      - Slash command definitions and handlers
-package.json     - Dependencies
-.env             - Configuration (create from .env.example)
+MODULAR DESIGN - Easy to extend with new features:
+
+index.js              - Main bot manager
+package.json          - Dependencies
+.env                  - Configuration (create from .env.example)
+
+config/
+  settings.js         - Centralized configuration
+
+tts/                  - TTS Feature Module
+  index.js            - TTS module exports
+  commands.js         - TTS slash commands
+  tts-provider.js     - TTS generation and sanitization
+  tts-queue.js        - Queue management
+
+utils/                - Utility Functions
+  database.js         - Database connection and logging
+  logger.js           - Console logging utility
+
+temp/                 - Temporary TTS audio files (auto-cleaned)
+
+ADDING NEW FEATURES:
+Create a new folder for each feature (e.g., music/, moderation/, games/)
+Each feature folder should have:
+  - index.js (exports)
+  - commands.js (slash commands)
+  - Feature-specific files
+
+Import in main index.js and register commands.
 
 ===============================================================================
 LICENSE

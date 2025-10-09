@@ -5,12 +5,9 @@
 node_modules/
 
 # Temporary TTS files
-temp/
+temp/*
+!temp/.gitkeep
 *.mp3
-
-# Logs
-*.log
-logs/
 
 # OS files
 .DS_Store

@@ -87,7 +87,7 @@ export const commands = [
 /**
  * Handle slash command interactions
  */
-export async function handleCommand(interaction, queueManager, ttsChannels, defaultLanguage) {
+export async function handleCommand(interaction, queueManager, ttsChannels, defaultLanguage, logEvent, logTTSUsage) {
     const { commandName } = interaction;
 
     try {
@@ -122,9 +122,27 @@ export async function handleCommand(interaction, queueManager, ttsChannels, defa
             default:
                 await interaction.reply({ content: 'Unknown command', ephemeral: true });
         }
+
+        // Log command usage
+        if (logEvent) {
+            await logEvent('INFO', 'COMMAND_USED', {
+                guildId: interaction.guildId,
+                userId: interaction.user.id,
+                message: `Command: ${commandName}`
+            });
+        }
     } catch (error) {
         console.error(`Error handling command ${commandName}:`, error);
         const message = error.message || 'An error occurred';
+
+        // Log error
+        if (logEvent) {
+            await logEvent('ERROR', 'COMMAND_ERROR', {
+                guildId: interaction.guildId,
+                userId: interaction.user.id,
+                message: `Command ${commandName} failed: ${error.message}`
+            });
+        }
 
         if (interaction.deferred || interaction.replied) {
             await interaction.followUp({ content: message, ephemeral: true });
@@ -134,7 +152,7 @@ export async function handleCommand(interaction, queueManager, ttsChannels, defa
     }
 }
 
-async function handleSay(interaction, queueManager, defaultLanguage) {
+async function handleSay(interaction, queueManager, defaultLanguage, logTTSUsage) {
     const text = interaction.options.getString('text');
     const language = interaction.options.getString('language') || defaultLanguage;
 
@@ -155,6 +173,11 @@ async function handleSay(interaction, queueManager, defaultLanguage) {
             language,
             member.voice.channel
         );
+
+        // Log usage
+        if (logTTSUsage) {
+            await logTTSUsage(interaction.guildId, interaction.user.id, language, text.length);
+        }
 
         await interaction.editReply({ content: `Added to queue: "${text}"` });
     } catch (error) {

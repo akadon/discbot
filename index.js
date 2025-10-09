@@ -1,31 +1,15 @@
 import { Client, GatewayIntentBits, REST, Routes, ActivityType } from 'discord.js';
-import { config } from 'dotenv';
-import { TTSQueueManager } from './tts-queue.js';
-import { commands, handleCommand } from './commands.js';
-import { sanitizeText } from './tts-provider.js';
+import { BOT_CONFIG, validateConfig } from './config/settings.js';
+import { TTSQueueManager, commands, handleCommand, sanitizeText } from './tts/index.js';
+import { initDatabase, logEvent, logTTSUsage, closeDatabase } from './utils/database.js';
 
-// Load environment variables
-config();
-
-const {
-    DISCORD_TOKEN,
-    CLIENT_ID,
-    DEFAULT_LANGUAGE = 'en',
-    MAX_MESSAGE_LENGTH = '200',
-    RATE_LIMIT_PER_MINUTE = '10',
-    AUTO_DISCONNECT_TIMEOUT = '5'
-} = process.env;
-
-// Validate required environment variables
-if (!DISCORD_TOKEN || !CLIENT_ID) {
-    console.error('Missing required environment variables. Please check your .env file.');
+// Validate configuration
+try {
+    validateConfig();
+} catch (error) {
+    console.error(error.message);
     process.exit(1);
 }
-
-// Parse config values
-const maxMessageLength = parseInt(MAX_MESSAGE_LENGTH);
-const rateLimitPerMinute = parseInt(RATE_LIMIT_PER_MINUTE);
-const autoDisconnectTimeout = parseInt(AUTO_DISCONNECT_TIMEOUT);
 
 // Initialize bot client
 const client = new Client({
@@ -47,13 +31,13 @@ const ttsChannels = new Map();
  * Register slash commands with Discord
  */
 async function registerCommands() {
-    const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);
+    const rest = new REST({ version: '10' }).setToken(BOT_CONFIG.token);
 
     try {
         console.log('Registering slash commands...');
 
         await rest.put(
-            Routes.applicationCommands(CLIENT_ID),
+            Routes.applicationCommands(BOT_CONFIG.clientId),
             { body: commands.map(cmd => cmd.toJSON()) }
         );
 
@@ -70,11 +54,19 @@ client.once('ready', async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log(`Bot is ready in ${client.guilds.cache.size} guilds`);
 
+    // Initialize database
+    await initDatabase();
+
     // Register slash commands
     await registerCommands();
 
     // Set bot status
     client.user.setActivity('/help for commands', { type: ActivityType.Listening });
+
+    // Log bot start
+    await logEvent('INFO', 'BOT_START', {
+        message: `Bot started in ${client.guilds.cache.size} guilds`
+    });
 });
 
 /**
@@ -87,7 +79,9 @@ client.on('interactionCreate', async interaction => {
         interaction,
         queueManager,
         ttsChannels,
-        DEFAULT_LANGUAGE
+        BOT_CONFIG.tts.defaultLanguage,
+        logEvent,
+        logTTSUsage
     );
 });
 
@@ -108,14 +102,14 @@ client.on('messageCreate', async message => {
     }
 
     // Check rate limit
-    if (queueManager.isRateLimited(message.author.id, rateLimitPerMinute)) {
+    if (queueManager.isRateLimited(message.author.id, BOT_CONFIG.tts.rateLimitPerMinute)) {
         const reply = await message.reply('Rate limit exceeded. Please slow down.');
         setTimeout(() => reply.delete().catch(() => {}), 5000);
         return;
     }
 
     // Sanitize and validate message
-    const text = sanitizeText(message.content, maxMessageLength);
+    const text = sanitizeText(message.content, BOT_CONFIG.tts.maxMessageLength);
     if (!text || text.length === 0) {
         return;
     }
@@ -126,14 +120,22 @@ client.on('messageCreate', async message => {
             message.guildId,
             message.author.id,
             text,
-            DEFAULT_LANGUAGE,
+            BOT_CONFIG.tts.defaultLanguage,
             member.voice.channel
         );
+
+        // Log TTS usage
+        await logTTSUsage(message.guildId, message.author.id, BOT_CONFIG.tts.defaultLanguage, text.length);
 
         // React to indicate processing
         await message.react('🔊').catch(() => {});
     } catch (error) {
         console.error('Error processing TTS message:', error);
+        await logEvent('ERROR', 'TTS_ERROR', {
+            guildId: message.guildId,
+            userId: message.author.id,
+            message: error.message
+        });
         const reply = await message.reply(`Error: ${error.message}`);
         setTimeout(() => reply.delete().catch(() => {}), 5000);
     }
@@ -162,29 +164,37 @@ client.on('voiceStateUpdate', (oldState, newState) => {
  */
 client.on('error', error => {
     console.error('Discord client error:', error);
+    logEvent('ERROR', 'CLIENT_ERROR', { message: error.message }).catch(() => {});
 });
 
 process.on('unhandledRejection', error => {
     console.error('Unhandled promise rejection:', error);
+    logEvent('ERROR', 'UNHANDLED_REJECTION', { message: error.message }).catch(() => {});
 });
 
 /**
  * Graceful shutdown
  */
-process.on('SIGINT', () => {
+process.on('SIGINT', async () => {
     console.log('Shutting down...');
+
+    // Log shutdown
+    await logEvent('INFO', 'BOT_SHUTDOWN', { message: 'Bot shutting down' });
 
     // Disconnect all voice connections
     for (const guildId of queueManager.connections.keys()) {
         queueManager.disconnect(guildId);
     }
 
+    // Close database connection
+    await closeDatabase();
+
     client.destroy();
     process.exit(0);
 });
 
 // Login to Discord
-client.login(DISCORD_TOKEN).catch(error => {
+client.login(BOT_CONFIG.token).catch(error => {
     console.error('Failed to login:', error);
     process.exit(1);
 });
