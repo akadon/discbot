@@ -222,17 +222,23 @@ process.on('unhandledRejection', error => {
 /**
  * Handle stdin commands from Pterodactyl panel
  */
-if (process.stdin.isTTY === false) {
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', async (data) => {
-        const command = data.toString().trim().toLowerCase();
+process.stdin.setEncoding('utf8');
+console.log(`Stdin listener initialized (isTTY: ${process.stdin.isTTY})`);
 
-        if (command === 'ping' || command === 'uptime-check') {
-            console.log('Triggering uptime check from stdin command...');
+process.stdin.on('data', async (data) => {
+    const command = data.toString().trim().toLowerCase();
+    console.log(`Received stdin command: "${command}"`);
+
+    if (command === 'ping' || command === 'uptime-check') {
+        console.log('Triggering uptime check from stdin command...');
+        try {
             await triggerUptimeCheck();
+            console.log('Uptime check completed');
+        } catch (error) {
+            console.error('Error during uptime check:', error);
         }
-    });
-}
+    }
+});
 
 /**
  * Graceful shutdown
