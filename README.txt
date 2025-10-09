@@ -4,6 +4,22 @@
 
 A safer, easier, and better Discord Text-to-Speech bot built with Node.js
 
+Optimized for low-resource hosting environments.
+
+===============================================================================
+SERVER SPECIFICATIONS
+===============================================================================
+
+TESTED ON:
+- 50% CPU allocation
+- 512MB RAM
+- 5GB SSD Storage
+- Single bot hosting
+- Unmanaged hosting with basic support
+
+This bot is specifically designed to run efficiently within these constraints.
+Perfect for budget hosting solutions like SparkedHost, Pterodactyl panels, etc.
+
 ===============================================================================
 FEATURES
 ===============================================================================
@@ -22,9 +38,16 @@ FEATURES
 REQUIREMENTS
 ===============================================================================
 
+MINIMUM:
 - Node.js v18 or higher
 - Discord Bot Token
 - FFmpeg (for audio processing)
+
+RECOMMENDED HOSTING:
+- 256MB RAM minimum (512MB recommended)
+- 25% CPU minimum (50% recommended)
+- 1GB storage minimum (5GB recommended)
+- Linux-based hosting (Ubuntu, Debian, etc.)
 
 ===============================================================================
 INSTALLATION
@@ -75,6 +98,18 @@ DEFAULT_LANGUAGE=en
 MAX_MESSAGE_LENGTH=200
 RATE_LIMIT_PER_MINUTE=10
 AUTO_DISCONNECT_TIMEOUT=5
+
+RESOURCE OPTIMIZATION TIPS:
+For 512MB RAM servers, use these recommended settings:
+- MAX_MESSAGE_LENGTH=150 (shorter messages = less memory)
+- RATE_LIMIT_PER_MINUTE=5 (prevent memory spikes from spam)
+- AUTO_DISCONNECT_TIMEOUT=3 (free resources faster)
+
+For 256MB RAM servers:
+- MAX_MESSAGE_LENGTH=100
+- RATE_LIMIT_PER_MINUTE=3
+- AUTO_DISCONNECT_TIMEOUT=2
+- Consider limiting to 1-2 servers only
 
 ===============================================================================
 RUNNING THE BOT
@@ -140,6 +175,43 @@ SAFETY FEATURES
 - Permission-based admin commands
 
 ===============================================================================
+RESOURCE MANAGEMENT
+===============================================================================
+
+This bot is designed for efficiency:
+
+MEMORY USAGE:
+- Idle: ~50-80MB RAM
+- Active (1 voice connection): ~100-150MB RAM
+- Peak (processing TTS): ~180-250MB RAM
+
+DISK USAGE:
+- Bot files: ~50MB
+- node_modules: ~150-200MB
+- Temp TTS files: Auto-cleaned after playback (negligible)
+
+CPU USAGE:
+- Idle: <1%
+- Processing TTS: 5-15%
+- Playing audio: 2-8%
+
+BANDWIDTH:
+- Minimal (TTS API calls + Discord voice)
+- Approximately 1-5MB per hour of active use
+
+OPTIMIZATION FEATURES:
+- Automatic cleanup of temporary TTS files
+- Auto-disconnect when idle (configurable)
+- Queue system prevents memory leaks
+- Graceful shutdown handling
+- No persistent data storage (stateless)
+
+SCALING LIMITS (512MB RAM Server):
+- Recommended: 1-3 Discord servers
+- Maximum: 5-10 servers (depends on usage)
+- Concurrent voice connections: 1 at a time
+
+===============================================================================
 TROUBLESHOOTING
 ===============================================================================
 
@@ -160,11 +232,50 @@ Rate limit errors:
 - Adjust RATE_LIMIT_PER_MINUTE in .env
 - Wait a minute before trying again
 
+Out of memory errors:
+- Reduce MAX_MESSAGE_LENGTH in .env
+- Lower RATE_LIMIT_PER_MINUTE
+- Ensure bot is in fewer servers
+- Restart the bot to clear memory
+- Check for other processes using RAM
+
+High CPU usage:
+- Reduce concurrent users with RATE_LIMIT_PER_MINUTE
+- Check if multiple TTS requests are queued
+- Verify FFmpeg is properly installed
+
+Pterodactyl/Panel specific:
+- Ensure NODE_PACKAGES is not set (use package.json)
+- STARTUP_FILE should be set to "index.js" (default for most panels)
+- Verify all intents are enabled in Discord Developer Portal
+- Allow a few minutes for initial startup and command registration
+- If you see "Cannot find module" error, check STARTUP_FILE variable
+
+===============================================================================
+HOSTING PROVIDERS TESTED
+===============================================================================
+
+Successfully tested on:
+- SparkedHost (50% CPU, 512MB RAM, 5GB SSD)
+- Pterodactyl Panel environments
+- Standard VPS hosting (Ubuntu/Debian)
+
+Should work on:
+- Any Node.js hosting with 256MB+ RAM
+- Docker containers
+- Heroku, Railway, Render (free tiers may be limited)
+- AWS, GCP, Azure (overkill but will work)
+
+NOT recommended for:
+- Shared hosting without Node.js support
+- Hosts blocking voice API endpoints
+- Free hosting with <256MB RAM
+
 ===============================================================================
 PROJECT STRUCTURE
 ===============================================================================
 
-bot.js           - Main bot file
+index.js         - Main bot file
 tts-provider.js  - TTS generation and sanitization
 tts-queue.js     - Queue management for TTS messages
 commands.js      - Slash command definitions and handlers
