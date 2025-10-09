@@ -159,13 +159,14 @@ export class TTSQueueManager {
     /**
      * Start disconnect timer
      */
-    startDisconnectTimer(guildId, timeoutMinutes = 5) {
+    startDisconnectTimer(guildId, timeoutMinutes = 3) {
         // Clear existing timer
         if (this.disconnectTimers.has(guildId)) {
             clearTimeout(this.disconnectTimers.get(guildId));
         }
 
         const timer = setTimeout(() => {
+            console.log(`Auto-disconnecting from guild ${guildId} after ${timeoutMinutes} min idle`);
             this.disconnect(guildId);
         }, timeoutMinutes * 60 * 1000);
 

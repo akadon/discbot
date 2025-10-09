@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits, REST, Routes, ActivityType } from 'discord.js';
 import { BOT_CONFIG, validateConfig } from './config/settings.js';
 import { TTSQueueManager, commands, handleCommand, sanitizeText } from './tts/index.js';
-import { initDatabase, logEvent, logTTSUsage, logMessage, markMessageDeleted, logHealthCheck, logUptimeCheck, closeDatabase } from './utils/database.js';
+import { initDatabase, upsertServer, deleteServer, logEvent, logTTSUsage, logMessage, markMessageDeleted, logHealthCheck, logUptimeCheck, closeDatabase } from './utils/database.js';
 import { initHealthServer, closeHealthServer, triggerUptimeCheck } from './health/index.js';
 
 // Validate configuration
@@ -24,9 +24,6 @@ const client = new Client({
 
 // Initialize TTS queue manager
 const queueManager = new TTSQueueManager();
-
-// Store TTS-enabled channels (channelId -> guildId)
-const ttsChannels = new Map();
 
 /**
  * Register slash commands with Discord
@@ -80,6 +77,11 @@ client.once('clientReady', async () => {
     // Register slash commands
     await registerCommands();
 
+    // Track all current guilds in database
+    for (const guild of client.guilds.cache.values()) {
+        await upsertServer(guild);
+    }
+
     // Set bot status
     client.user.setActivity('/help for commands', { type: ActivityType.Listening });
 
@@ -100,7 +102,6 @@ client.on('interactionCreate', async interaction => {
     await handleCommand(
         interaction,
         queueManager,
-        ttsChannels,
         BOT_CONFIG.tts.defaultLanguage,
         logEvent,
         logTTSUsage
@@ -117,10 +118,7 @@ client.on('messageCreate', async message => {
     // Ignore bot messages for TTS
     if (message.author.bot) return;
 
-    // Check if this is a TTS channel
-    if (!ttsChannels.has(message.channelId)) return;
-
-    // Check if author is in voice channel
+    // Check if author is in voice channel (TTS works on ALL channels when in voice)
     const member = message.member;
     if (!member || !member.voice.channel) {
         return;
@@ -204,6 +202,37 @@ client.on('voiceStateUpdate', (oldState, newState) => {
             queueManager.disconnect(oldState.guild.id);
         }
     }
+});
+
+/**
+ * Handle bot joining a guild
+ */
+client.on('guildCreate', async guild => {
+    console.log(`Joined new guild: ${guild.name} (${guild.id})`);
+    await upsertServer(guild);
+    await logEvent('INFO', 'GUILD_JOIN', {
+        guildId: guild.id,
+        message: `Bot joined guild: ${guild.name}`
+    });
+});
+
+/**
+ * Handle guild updates
+ */
+client.on('guildUpdate', async (oldGuild, newGuild) => {
+    await upsertServer(newGuild);
+});
+
+/**
+ * Handle bot leaving a guild
+ */
+client.on('guildDelete', async guild => {
+    console.log(`Left guild: ${guild.name} (${guild.id})`);
+    await deleteServer(guild.id);
+    await logEvent('INFO', 'GUILD_LEAVE', {
+        guildId: guild.id,
+        message: `Bot left guild: ${guild.name}`
+    });
 });
 
 /**

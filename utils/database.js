@@ -43,6 +43,19 @@ export async function initDatabase() {
 async function createTables() {
     if (!pool) return;
 
+    const createServersTable = `
+        CREATE TABLE IF NOT EXISTS servers (
+            guild_id VARCHAR(50) PRIMARY KEY,
+            guild_name VARCHAR(255),
+            owner_id VARCHAR(50),
+            member_count INT DEFAULT 0,
+            joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            last_seen DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_guild_name (guild_name),
+            INDEX idx_last_seen (last_seen)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `;
+
     const createLogsTable = `
         CREATE TABLE IF NOT EXISTS bot_logs (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -129,6 +142,7 @@ async function createTables() {
     `;
 
     try {
+        await pool.query(createServersTable);
         await pool.query(createLogsTable);
         await pool.query(createUsageTable);
         await pool.query(createMessagesTable);
@@ -137,6 +151,41 @@ async function createTables() {
         console.log('Database tables initialized');
     } catch (error) {
         console.error('Error creating tables:', error.message);
+    }
+}
+
+/**
+ * Upsert server to database
+ */
+export async function upsertServer(guild) {
+    if (!pool) return;
+
+    try {
+        await pool.query(
+            `INSERT INTO servers (guild_id, guild_name, owner_id, member_count, joined_at, last_seen)
+            VALUES (?, ?, ?, ?, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE
+            guild_name = VALUES(guild_name),
+            owner_id = VALUES(owner_id),
+            member_count = VALUES(member_count),
+            last_seen = NOW()`,
+            [guild.id, guild.name, guild.ownerId, guild.memberCount]
+        );
+    } catch (error) {
+        console.error('Error upserting server:', error.message);
+    }
+}
+
+/**
+ * Delete server from database
+ */
+export async function deleteServer(guildId) {
+    if (!pool) return;
+
+    try {
+        await pool.query('DELETE FROM servers WHERE guild_id = ?', [guildId]);
+    } catch (error) {
+        console.error('Error deleting server:', error.message);
     }
 }
 
@@ -392,4 +441,4 @@ export async function closeDatabase() {
     }
 }
 
-export default { initDatabase, logEvent, logTTSUsage, getUsageStats, logMessage, markMessageDeleted, logHealthCheck, getHealthCheckStats, logUptimeCheck, getUptimeStats, closeDatabase };
+export default { initDatabase, upsertServer, deleteServer, logEvent, logTTSUsage, getUsageStats, logMessage, markMessageDeleted, logHealthCheck, getHealthCheckStats, logUptimeCheck, getUptimeStats, closeDatabase };

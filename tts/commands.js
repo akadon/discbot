@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder } from 'discord.js';
 import { SUPPORTED_LANGUAGES } from './tts-provider.js';
 
 /**
@@ -66,18 +66,6 @@ export const commands = [
         .setName('join')
         .setDescription('Join your current voice channel'),
 
-    // Set channel command - Set TTS auto-read channel (admin only)
-    new SlashCommandBuilder()
-        .setName('setchannel')
-        .setDescription('Set this channel for auto-reading messages (admin only)')
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
-    // Remove channel command - Remove TTS auto-read channel (admin only)
-    new SlashCommandBuilder()
-        .setName('removechannel')
-        .setDescription('Remove auto-reading from this channel (admin only)')
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-
     // Help command
     new SlashCommandBuilder()
         .setName('help')
@@ -87,13 +75,13 @@ export const commands = [
 /**
  * Handle slash command interactions
  */
-export async function handleCommand(interaction, queueManager, ttsChannels, defaultLanguage, logEvent, logTTSUsage) {
+export async function handleCommand(interaction, queueManager, defaultLanguage, logEvent, logTTSUsage) {
     const { commandName } = interaction;
 
     try {
         switch (commandName) {
             case 'say':
-                await handleSay(interaction, queueManager, defaultLanguage);
+                await handleSay(interaction, queueManager, defaultLanguage, logTTSUsage);
                 break;
             case 'stop':
                 await handleStop(interaction, queueManager);
@@ -109,12 +97,6 @@ export async function handleCommand(interaction, queueManager, ttsChannels, defa
                 break;
             case 'join':
                 await handleJoin(interaction, queueManager);
-                break;
-            case 'setchannel':
-                await handleSetChannel(interaction, ttsChannels);
-                break;
-            case 'removechannel':
-                await handleRemoveChannel(interaction, ttsChannels);
                 break;
             case 'help':
                 await handleHelp(interaction);
@@ -243,29 +225,6 @@ async function handleJoin(interaction, queueManager) {
     }
 }
 
-async function handleSetChannel(interaction, ttsChannels) {
-    ttsChannels.set(interaction.channelId, interaction.guildId);
-    await interaction.reply({
-        content: 'This channel is now set for auto-reading TTS messages',
-        ephemeral: true
-    });
-}
-
-async function handleRemoveChannel(interaction, ttsChannels) {
-    if (ttsChannels.has(interaction.channelId)) {
-        ttsChannels.delete(interaction.channelId);
-        await interaction.reply({
-            content: 'Removed auto-reading from this channel',
-            ephemeral: true
-        });
-    } else {
-        await interaction.reply({
-            content: 'This channel is not set for auto-reading',
-            ephemeral: true
-        });
-    }
-}
-
 async function handleHelp(interaction) {
     const helpText = `
 **Discord TTS Bot - Help**
@@ -278,21 +237,17 @@ async function handleHelp(interaction) {
 \`/queue\` - Show current TTS queue size
 \`/languages\` - List all supported languages
 
-**Admin Commands:**
-\`/setchannel\` - Set this channel for auto-reading messages
-\`/removechannel\` - Remove auto-reading from this channel
-
 **Features:**
+- Auto-reads messages when you're in voice chat
 - Queue system ensures all messages are played in order
 - Rate limiting prevents spam
-- Message sanitization for safety
 - Multi-language support
 - Auto-disconnect when idle
 
 **How to use:**
 1. Join a voice channel
-2. Use \`/say\` to send a TTS message
-3. Or set a channel with \`/setchannel\` and type messages normally
+2. Type in any text channel and it will be read aloud
+3. Or use \`/say\` for specific TTS messages
 `;
 
     await interaction.reply({ content: helpText, ephemeral: true });
