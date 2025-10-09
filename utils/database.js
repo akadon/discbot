@@ -74,9 +74,36 @@ async function createTables() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `;
 
+    const createMessagesTable = `
+        CREATE TABLE IF NOT EXISTS messages (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            message_id VARCHAR(50) UNIQUE,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            guild_id VARCHAR(50),
+            guild_name VARCHAR(255),
+            channel_id VARCHAR(50),
+            channel_name VARCHAR(255),
+            user_id VARCHAR(50),
+            username VARCHAR(255),
+            user_display_name VARCHAR(255),
+            content TEXT,
+            attachments JSON,
+            embeds JSON,
+            is_bot BOOLEAN DEFAULT FALSE,
+            is_edited BOOLEAN DEFAULT FALSE,
+            is_deleted BOOLEAN DEFAULT FALSE,
+            INDEX idx_timestamp (timestamp),
+            INDEX idx_guild (guild_id),
+            INDEX idx_channel (channel_id),
+            INDEX idx_user (user_id),
+            INDEX idx_message_id (message_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `;
+
     try {
         await pool.query(createLogsTable);
         await pool.query(createUsageTable);
+        await pool.query(createMessagesTable);
         console.log('Database tables initialized');
     } catch (error) {
         console.error('Error creating tables:', error.message);
@@ -162,6 +189,76 @@ export async function getUsageStats(guildId = null, days = 7) {
 }
 
 /**
+ * Log a message to database
+ */
+export async function logMessage(message) {
+    if (!pool) return;
+
+    try {
+        const attachments = message.attachments.size > 0
+            ? JSON.stringify(Array.from(message.attachments.values()).map(a => ({
+                id: a.id,
+                name: a.name,
+                url: a.url,
+                size: a.size,
+                contentType: a.contentType
+            })))
+            : null;
+
+        const embeds = message.embeds.length > 0
+            ? JSON.stringify(message.embeds.map(e => ({
+                title: e.title,
+                description: e.description,
+                url: e.url
+            })))
+            : null;
+
+        await pool.query(
+            `INSERT INTO messages
+            (message_id, timestamp, guild_id, guild_name, channel_id, channel_name,
+             user_id, username, user_display_name, content, attachments, embeds, is_bot)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+            content = VALUES(content),
+            is_edited = TRUE`,
+            [
+                message.id,
+                new Date(message.createdTimestamp),
+                message.guildId,
+                message.guild?.name || null,
+                message.channelId,
+                message.channel?.name || null,
+                message.author.id,
+                message.author.username,
+                message.member?.displayName || message.author.username,
+                message.content,
+                attachments,
+                embeds,
+                message.author.bot
+            ]
+        );
+    } catch (error) {
+        console.error('Error logging message:', error.message);
+    }
+}
+
+/**
+ * Mark message as deleted
+ */
+export async function markMessageDeleted(messageId) {
+    if (!pool) return;
+
+    try {
+        await pool.query(
+            'UPDATE messages SET is_deleted = TRUE WHERE message_id = ?',
+            [messageId]
+        );
+    } catch (error) {
+        console.error('Error marking message as deleted:', error.message);
+    }
+}
+
+/**
  * Close database connection
  */
 export async function closeDatabase() {
@@ -171,4 +268,4 @@ export async function closeDatabase() {
     }
 }
 
-export default { initDatabase, logEvent, logTTSUsage, getUsageStats, closeDatabase };
+export default { initDatabase, logEvent, logTTSUsage, getUsageStats, logMessage, markMessageDeleted, closeDatabase };

@@ -225,8 +225,10 @@ No audio:
 - Verify you're in a voice channel
 
 Commands not showing:
-- Wait a few minutes for Discord to register commands
-- Try kicking and re-inviting the bot
+- Commands are registered per-guild (instant) and globally (1 hour)
+- If commands don't appear immediately, restart Discord client
+- Try typing / in chat to see if commands appear
+- Check bot has "applications.commands" scope
 
 Rate limit errors:
 - Adjust RATE_LIMIT_PER_MINUTE in .env

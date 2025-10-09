@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits, REST, Routes, ActivityType } from 'discord.js';
 import { BOT_CONFIG, validateConfig } from './config/settings.js';
 import { TTSQueueManager, commands, handleCommand, sanitizeText } from './tts/index.js';
-import { initDatabase, logEvent, logTTSUsage, closeDatabase } from './utils/database.js';
+import { initDatabase, logEvent, logTTSUsage, logMessage, markMessageDeleted, closeDatabase } from './utils/database.js';
 
 // Validate configuration
 try {
@@ -34,14 +34,30 @@ async function registerCommands() {
     const rest = new REST({ version: '10' }).setToken(BOT_CONFIG.token);
 
     try {
-        console.log('Registering slash commands...');
+        console.log('Registering slash commands globally...');
 
         await rest.put(
             Routes.applicationCommands(BOT_CONFIG.clientId),
             { body: commands.map(cmd => cmd.toJSON()) }
         );
 
-        console.log('Successfully registered slash commands');
+        console.log('Successfully registered global slash commands');
+
+        // Also register for each guild (instant, no waiting)
+        console.log('Registering slash commands per-guild for instant availability...');
+        for (const guild of client.guilds.cache.values()) {
+            try {
+                await rest.put(
+                    Routes.applicationGuildCommands(BOT_CONFIG.clientId, guild.id),
+                    { body: commands.map(cmd => cmd.toJSON()) }
+                );
+                console.log(`Registered commands for guild: ${guild.name}`);
+            } catch (guildError) {
+                console.error(`Failed to register commands for guild ${guild.name}:`, guildError);
+            }
+        }
+
+        console.log('Command registration complete');
     } catch (error) {
         console.error('Error registering slash commands:', error);
     }
@@ -50,7 +66,7 @@ async function registerCommands() {
 /**
  * Bot ready event
  */
-client.once('ready', async () => {
+client.once('clientReady', async () => {
     console.log(`Logged in as ${client.user.tag}`);
     console.log(`Bot is ready in ${client.guilds.cache.size} guilds`);
 
@@ -75,6 +91,8 @@ client.once('ready', async () => {
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
+    console.log(`Command received: ${interaction.commandName} from ${interaction.user.tag}`);
+
     await handleCommand(
         interaction,
         queueManager,
@@ -86,10 +104,13 @@ client.on('interactionCreate', async interaction => {
 });
 
 /**
- * Handle messages in TTS-enabled channels
+ * Log all messages to database
  */
 client.on('messageCreate', async message => {
-    // Ignore bot messages
+    // Log message to database
+    await logMessage(message);
+
+    // Ignore bot messages for TTS
     if (message.author.bot) return;
 
     // Check if this is a TTS channel
@@ -139,6 +160,28 @@ client.on('messageCreate', async message => {
         const reply = await message.reply(`Error: ${error.message}`);
         setTimeout(() => reply.delete().catch(() => {}), 5000);
     }
+});
+
+/**
+ * Handle message updates (edits)
+ */
+client.on('messageUpdate', async (oldMessage, newMessage) => {
+    if (newMessage.partial) {
+        try {
+            await newMessage.fetch();
+        } catch (error) {
+            return;
+        }
+    }
+    await logMessage(newMessage);
+});
+
+/**
+ * Handle message deletions
+ */
+client.on('messageDelete', async message => {
+    if (message.partial) return;
+    await markMessageDeleted(message.id);
 });
 
 /**
